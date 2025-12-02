@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrenador de Porcentajes</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel para traducir JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONOS (SVG) ---
+        const Icon = ({ children, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const ArrowUp = ({ className }) => <Icon className={className}><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></Icon>;
+        const ArrowDown = ({ className }) => <Icon className={className}><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></Icon>;
+        const RefreshCw = ({ className }) => <Icon className={className}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 21h5v-5"></path></Icon>;
+        const CheckCircle = ({ className }) => <Icon className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></Icon>;
+        const HelpCircle = ({ className }) => <Icon className={className}><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></Icon>;
+        const Calculator = ({ className }) => <Icon className={className}><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="14"></line><line x1="12" y1="14" x2="12" y2="14"></line><line x1="8" y1="14" x2="8" y2="14"></line><line x1="16" y1="18" x2="16" y2="18"></line><line x1="12" y1="18" x2="12" y2="18"></line><line x1="8" y1="18" x2="8" y2="18"></line></Icon>;
+        const ShoppingBag = ({ className }) => <Icon className={className}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></Icon>;
+        const TrendingUp = ({ className }) => <Icon className={className}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></Icon>;
+        const User = ({ className }) => <Icon className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></Icon>;
+        const Trophy = ({ className }) => <Icon className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17"></path><path d="M14 14.66V17"></path><path d="M18 22l-1-2"></path><path d="M7 22l1-2"></path><path d="M12 2a5 5 0 0 0-5 5v7a5 5 0 0 0 10 0V7a5 5 0 0 0-5-5z"></path></Icon>;
+
+        // --- UTILIDADES ---
+
+        const getRandomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+        const roundTo = (num, decimals) => {
+            return Math.round((num + Number.EPSILON) * Math.pow(10, decimals)) / Math.pow(10, decimals);
+        };
+
+        // Generadores de Problemas (Idénticos)
+        const generateProblemEx3 = () => {
+            const types = ['findTotal', 'findPart', 'findPercent'];
+            const type = types[getRandomInt(0, 2)];
+            const contexts = [
+                { subject: 'alumnos', container: 'un colegio', partAttr: 'juegan al fútbol' },
+                { subject: 'mujeres', container: 'una reunión', partAttr: 'son mujeres' },
+                { subject: 'coches', container: 'un concesionario', partAttr: 'son rojos' },
+                { subject: 'árboles', container: 'un bosque', partAttr: 'son pinos' },
+                { subject: 'bolígrafos', container: 'un estuche', partAttr: 'son azules' }
+            ];
+            const context = contexts[getRandomInt(0, contexts.length - 1)];
+            let total = getRandomInt(2, 20) * 10;
+            let percent = getRandomInt(1, 19) * 5;
+            let part = (total * percent) / 100;
+            if (!Number.isInteger(part)) { total = 100; part = percent; }
+
+            let text = "";
+            let solution = {};
+            if (type === 'findTotal') {
+                text = `En ${context.container} el ${percent}% de los ${context.subject} ${context.partAttr}. Si hay ${part} ${context.subject} que ${context.partAttr}, calcula el número total de ${context.subject}.`;
+                solution = { initial: '?', final: part, percent: percent, result: total, unknown: 'initial' };
+            } else if (type === 'findPart') {
+                text = `En ${context.container} hay ${total} ${context.subject}. Si el ${percent}% ${context.partAttr}, ¿cuántos ${context.subject} ${context.partAttr}?`;
+                solution = { initial: total, final: '?', percent: percent, result: part, unknown: 'final' };
+            } else {
+                text = `En ${context.container} hay ${total} ${context.subject}, de los cuales ${part} ${context.partAttr}. ¿Qué porcentaje representan?`;
+                solution = { initial: total, final: part, percent: '?', result: percent, unknown: 'percent' };
+            }
+            return { text, solution };
+        };
+
+        const generateProblemEx4 = () => {
+            const type = Math.random() > 0.5 ? 'findInitial' : 'findFinal';
+            const isIncrease = Math.random() > 0.5; 
+            let item, action, percent, index;
+            if (isIncrease) {
+                const isLargeIncrease = Math.random() < 0.3;
+                if (isLargeIncrease) {
+                    const contexts = [{ item: 'una criptomoneda', action: 'tras dispararse su valor' }, { item: 'una vivienda', action: 'tras la burbuja inmobiliaria' }, { item: 'una colección', action: 'tras revalorizarse' }, { item: 'las acciones', action: 'tras el éxito de la empresa' }];
+                    const ctx = contexts[getRandomInt(0, contexts.length - 1)];
+                    item = ctx.item; action = ctx.action; percent = [120, 150, 200, 250, 300][getRandomInt(0, 4)];
+                } else {
+                    const contexts = [{ item: 'un televisor', action: 'más IVA' }, { item: 'un coche', action: 'tras subir el precio' }, { item: 'una factura', action: 'con un recargo' }, { item: 'un ordenador', action: 'más impuestos' }];
+                    const ctx = contexts[getRandomInt(0, contexts.length - 1)];
+                    item = ctx.item; action = ctx.action; percent = [21, 10, 4, 5, 15][getRandomInt(0, 4)];
+                }
+                index = 1 + (percent / 100);
+            } else {
+                const contexts = [{ item: 'un pantalón', action: 'tras una rebaja' }, { item: 'una camisa', action: 'con un descuento' }, { item: 'unas zapatillas', action: 'en oferta' }, { item: 'un libro', action: 'rebajado' }];
+                const ctx = contexts[getRandomInt(0, contexts.length - 1)];
+                item = ctx.item; action = ctx.action; percent = [10, 20, 25, 50, 15, 30][getRandomInt(0, 5)];
+                index = 1 - (percent / 100);
+            }
+            let initial, final;
+            if (type === 'findFinal') {
+                initial = getRandomInt(2, 20) * 10;
+                if (isIncrease && percent === 21) initial = 100 * getRandomInt(1, 5); 
+                final = roundTo(initial * index, 2);
+            } else {
+                let targetInitial = getRandomInt(2, 20) * 10;
+                final = roundTo(targetInitial * index, 2);
+                initial = targetInitial;
+            }
+            let text = "";
+            if (type === 'findFinal') {
+                text = `Si el precio de ${item} es de ${initial}€, ¿cuánto pagaremos ${action} del ${percent}%?`;
+            } else {
+                text = `El valor de ${item} es de ${final}€ ${action} del ${percent}%. ¿Cuál era su precio original?`;
+            }
+            return { text, solution: { initial: type === 'findInitial' ? '?' : initial, final: type === 'findFinal' ? '?' : final, index: index, result: type === 'findInitial' ? initial : final, unknown: type === 'findInitial' ? 'initial' : 'final' } };
+        };
+
+        // --- COMPONENTES UI ---
+
+        const Button = ({ onClick, children, variant = 'primary', className = '', disabled = false }) => {
+            const baseStyle = "px-4 py-2 rounded-lg font-bold text-white transition-all transform active:scale-95 shadow-md flex items-center gap-2 justify-center";
+            const variants = {
+                primary: "bg-blue-600 hover:bg-blue-700",
+                secondary: "bg-emerald-500 hover:bg-emerald-600",
+                neutral: "bg-gray-500 hover:bg-gray-600",
+                action: "bg-purple-600 hover:bg-purple-700",
+                danger: "bg-red-500 hover:bg-red-600"
+            };
+            return (
+                <button onClick={onClick} disabled={disabled} className={`${baseStyle} ${variants[variant]} ${className} ${disabled ? 'opacity-50 cursor-not-allowed transform-none' : ''}`}>
+                    {children}
+                </button>
+            );
+        };
+
+        const InputBox = ({ label, value, onChange, readOnly, placeholder, className = '' }) => (
+            <div className={`flex flex-col ${className}`}>
+                <label className="mb-1 text-sm font-semibold text-gray-700">{label}</label>
+                <input
+                    type="text"
+                    value={value}
+                    onChange={onChange}
+                    readOnly={readOnly}
+                    placeholder={placeholder}
+                    className={`p-3 border-2 rounded-lg text-center text-xl outline-none focus:border-blue-500 transition-colors ${
+                        readOnly ? 'bg-gray-100 border-gray-300 text-gray-600' : 'bg-white border-blue-200 text-blue-900 font-bold'
+                    }`}
+                />
+            </div>
+        );
+
+        const useAutoAdvance = (generateFn) => {
+            const timeoutRef = useRef(null);
+            const triggerSuccess = () => {
+                if (timeoutRef.current) clearTimeout(timeoutRef.current);
+                timeoutRef.current = setTimeout(generateFn, 1500); 
+            };
+            const cancel = () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); };
+            useEffect(() => { return () => cancel(); }, []);
+            return { triggerSuccess, cancel };
+        };
+
+        // --- EJERCICIOS (Modificados para recibir onCorrect) ---
+
+        const Exercise1 = ({ onCorrect, currentScore }) => {
+            const [mode, setMode] = useState('toDecimal'); 
+            const [val, setVal] = useState(15);
+            const [userInput, setUserInput] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [solved, setSolved] = useState(false);
+
+            const generate = () => {
+                const newMode = Math.random() > 0.5 ? 'toDecimal' : 'toPercent';
+                const num = getRandomInt(1, 40) * 5; 
+                setMode(newMode);
+                setVal(num);
+                setUserInput('');
+                setFeedback(null);
+                setSolved(false);
+            };
+
+            const { triggerSuccess, cancel } = useAutoAdvance(generate);
+            useEffect(() => { generate(); }, []);
+
+            const check = () => {
+                cancel(); 
+                const floatVal = parseFloat(userInput.replace(',', '.'));
+                let correct = false;
+                if (mode === 'toDecimal') correct = Math.abs(floatVal - val / 100) < 0.001;
+                else correct = Math.abs(floatVal - val) < 0.1;
+
+                if (correct) {
+                    setFeedback({ type: 'success', msg: '¡Correcto!' });
+                    if (!solved) {
+                        onCorrect();
+                        setSolved(true);
+                    }
+                    triggerSuccess();
+                } else {
+                    setFeedback({ type: 'error', msg: 'Incorrecto.' });
+                }
+            };
+
+            const solve = () => {
+                cancel();
+                if (mode === 'toDecimal') setUserInput((val / 100).toString().replace('.', ','));
+                else setUserInput(val.toString());
+                setFeedback(null);
+                setSolved(true); // Mostrar solución cuenta como "resuelto" (sin punto)
+            };
+
+            return (
+                <div className="max-w-md mx-auto p-6 bg-white rounded-xl shadow-lg border border-blue-100 animate-fade-in">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-2xl font-bold text-blue-800">Porcentaje ↔ Decimal</h2>
+                        <div className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                             <Trophy className="w-4 h-4"/> Aciertos: {currentScore} / 10
+                        </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-6 mb-8">
+                        <InputBox 
+                            label="Porcentaje" 
+                            value={mode === 'toDecimal' ? `${val}%` : userInput}
+                            onChange={(e) => mode === 'toPercent' && setUserInput(e.target.value)}
+                            readOnly={mode === 'toDecimal'}
+                            placeholder={mode === 'toPercent' ? "?" : ""}
+                        />
+                        <InputBox 
+                            label="Decimal" 
+                            value={mode === 'toPercent' ? (val / 100).toString().replace('.', ',') : userInput}
+                            onChange={(e) => mode === 'toDecimal' && setUserInput(e.target.value)}
+                            readOnly={mode === 'toPercent'}
+                            placeholder={mode === 'toDecimal' ? "?" : ""}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <Button onClick={check} variant="primary">
+                            <CheckCircle className="w-5 h-5" /> Comprobar
+                        </Button>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Button onClick={solve} variant="secondary">
+                                <HelpCircle className="w-5 h-5" /> Solución
+                            </Button>
+                            <Button onClick={() => {cancel(); generate();}} variant="action">
+                                <RefreshCw className="w-5 h-5" /> Nuevo
+                            </Button>
+                        </div>
+                    </div>
+                    {feedback && (
+                        <div className={`mt-4 p-4 rounded-lg text-center font-bold ${feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {feedback.msg}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const Exercise2 = ({ onCorrect, currentScore }) => {
+            const [isIncrease, setIsIncrease] = useState(true);
+            const [percent, setPercent] = useState(15);
+            const [missing, setMissing] = useState('decimal'); 
+            const [userInput, setUserInput] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [solved, setSolved] = useState(false);
+
+            const generate = () => {
+                const inc = Math.random() > 0.5;
+                let p;
+                if (inc && Math.random() < 0.3) {
+                    const largePercents = [120, 150, 200, 250, 300];
+                    p = largePercents[getRandomInt(0, largePercents.length - 1)];
+                } else {
+                    p = getRandomInt(1, 50); 
+                }
+                const miss = Math.random() > 0.5 ? 'decimal' : 'percent';
+                setIsIncrease(inc);
+                setPercent(p);
+                setMissing(miss);
+                setUserInput('');
+                setFeedback(null);
+                setSolved(false);
+            };
+
+            const { triggerSuccess, cancel } = useAutoAdvance(generate);
+            useEffect(() => { generate(); }, []);
+
+            const getCorrectDecimal = () => isIncrease ? 1 + percent / 100 : 1 - percent / 100;
+
+            const check = () => {
+                cancel();
+                const floatVal = parseFloat(userInput.replace(',', '.'));
+                let correct = false;
+                if (missing === 'decimal') correct = Math.abs(floatVal - getCorrectDecimal()) < 0.001;
+                else correct = Math.abs(floatVal - percent) < 0.1;
+
+                if (correct) {
+                    setFeedback({ type: 'success', msg: '¡Correcto!' });
+                    if (!solved) {
+                        onCorrect();
+                        setSolved(true);
+                    }
+                    triggerSuccess();
+                } else {
+                    setFeedback({ type: 'error', msg: 'Incorrecto.' });
+                }
+            };
+
+            const solve = () => {
+                cancel();
+                if (missing === 'decimal') setUserInput(getCorrectDecimal().toFixed(2).replace('.', ','));
+                else setUserInput(percent.toString());
+                setFeedback(null);
+                setSolved(true);
+            };
+
+            return (
+                <div className="max-w-md mx-auto p-6 bg-white rounded-xl shadow-lg border border-purple-100 animate-fade-in">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-2xl font-bold text-purple-800">Aumento / Disminución</h2>
+                        <div className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                             <Trophy className="w-4 h-4"/> Aciertos: {currentScore} / 10
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-6 mb-8 items-center">
+                        <div className="text-center">
+                            <label className="mb-2 block text-sm font-semibold text-gray-700">Variación</label>
+                            <div className="flex items-center justify-center p-3 bg-gray-50 rounded-lg border-2 border-gray-200 h-[56px]">
+                                {missing === 'percent' ? (
+                                    <div className="flex items-center gap-2 w-full">
+                                        {isIncrease ? <ArrowUp className="text-green-600" /> : <ArrowDown className="text-red-600" />}
+                                        <input className="w-full bg-transparent outline-none text-center font-bold text-xl" value={userInput} onChange={(e) => setUserInput(e.target.value)} placeholder="?" />
+                                        <span className="font-bold text-gray-500">%</span>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-2 text-xl font-bold text-gray-800">
+                                        {isIncrease ? <ArrowUp className="text-green-600" /> : <ArrowDown className="text-red-600" />}
+                                        {percent}%
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <InputBox label="Índice de variación" value={missing === 'decimal' ? userInput : getCorrectDecimal().toFixed(2).replace('.', ',')} onChange={(e) => missing === 'decimal' && setUserInput(e.target.value)} readOnly={missing === 'percent'} placeholder={missing === 'decimal' ? "?" : ""} />
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <Button onClick={check} variant="primary"><CheckCircle className="w-5 h-5"/> Comprobar</Button>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Button onClick={solve} variant="secondary"><HelpCircle className="w-5 h-5"/> Solución</Button>
+                            <Button onClick={() => {cancel(); generate();}} variant="action"><RefreshCw className="w-5 h-5"/> Nuevo</Button>
+                        </div>
+                    </div>
+                    {feedback && <div className={`mt-4 p-4 rounded-lg text-center font-bold ${feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{feedback.msg}</div>}
+                </div>
+            );
+        };
+
+        const Exercise3 = ({ onCorrect, currentScore }) => {
+            const [problem, setProblem] = useState(null);
+            const [inputs, setInputs] = useState({ initial: '', final: '', percent: '' });
+            const [result, setResult] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [solved, setSolved] = useState(false);
+
+            const newProblem = () => {
+                setProblem(generateProblemEx3());
+                setInputs({ initial: '', final: '', percent: '' });
+                setResult('');
+                setFeedback(null);
+                setSolved(false);
+            };
+
+            const { triggerSuccess, cancel } = useAutoAdvance(newProblem);
+            useEffect(() => { newProblem(); }, []);
+
+            const handleChange = (field, value) => { setInputs(prev => ({ ...prev, [field]: value })); };
+
+            const check = () => {
+                cancel();
+                if (!problem) return;
+                const sol = problem.solution;
+                const isCorrectTable = 
+                    (sol.unknown === 'initial' ? inputs.initial.trim() === '?' : parseFloat(inputs.initial.replace(',','.')) == sol.initial) &&
+                    (sol.unknown === 'final' ? inputs.final.trim() === '?' : parseFloat(inputs.final.replace(',','.')) == sol.final) &&
+                    (sol.unknown === 'percent' ? inputs.percent.trim() === '?' : parseFloat(inputs.percent.replace(',','.')) == sol.percent);
+                const userRes = parseFloat(result.replace(',', '.'));
+                const isCorrectResult = Math.abs(userRes - sol.result) < 0.1;
+
+                if (isCorrectTable && isCorrectResult) {
+                    setFeedback({ type: 'success', msg: '¡Perfecto!' });
+                    if (!solved) {
+                        onCorrect();
+                        setSolved(true);
+                    }
+                    triggerSuccess();
+                } else if (isCorrectTable && !isCorrectResult) {
+                    setFeedback({ type: 'warning', msg: 'La tabla es correcta, pero el resultado final no.' });
+                } else if (!isCorrectTable && isCorrectResult) {
+                    setFeedback({ type: 'warning', msg: 'Resultado correcto, pero revisa la tabla.' });
+                } else {
+                    setFeedback({ type: 'error', msg: 'Hay errores en el planteamiento.' });
+                }
+            };
+
+            const solve = () => {
+                cancel();
+                if (!problem) return;
+                setInputs({
+                    initial: problem.solution.unknown === 'initial' ? '?' : problem.solution.initial,
+                    final: problem.solution.unknown === 'final' ? '?' : problem.solution.final,
+                    percent: problem.solution.unknown === 'percent' ? '?' : problem.solution.percent,
+                });
+                setResult(problem.solution.result.toString());
+                setFeedback(null);
+                setSolved(true);
+            };
+
+            if (!problem) return <div>Cargando...</div>;
+
+            return (
+                <div className="max-w-2xl mx-auto p-6 bg-white rounded-xl shadow-lg border border-orange-100 animate-fade-in">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-2xl font-bold text-orange-800">Resolución de Problemas</h2>
+                        <div className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                             <Trophy className="w-4 h-4"/> Aciertos: {currentScore} / 10
+                        </div>
+                    </div>
+                    <div className="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-500 mb-6 text-gray-800 text-lg leading-relaxed">{problem.text}</div>
+                    <div className="mb-6">
+                        <div className="grid grid-cols-3 gap-2">
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Cant. Inicial</div>
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Cant. Final</div>
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Porcentaje</div>
+                            <input className="border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-orange-500 outline-none font-bold" value={inputs.initial} onChange={(e) => handleChange('initial', e.target.value)} placeholder="Total" />
+                            <input className="border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-orange-500 outline-none font-bold" value={inputs.final} onChange={(e) => handleChange('final', e.target.value)} placeholder="Parte" />
+                            <input className="w-full border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-orange-500 outline-none font-bold" value={inputs.percent} onChange={(e) => handleChange('percent', e.target.value)} placeholder="%" />
+                        </div>
+                    </div>
+                    <div className="mb-8 flex flex-col items-center">
+                        <label className="text-sm font-bold text-gray-500 uppercase mb-2">Resultado Final</label>
+                        <div className="relative w-full max-w-xs">
+                            <Calculator className="absolute left-3 top-3 text-gray-400" size={20} />
+                            <input className="w-full pl-10 pr-4 py-2 border-2 border-orange-200 rounded-lg text-center text-xl font-bold text-orange-900 focus:border-orange-500 outline-none" value={result} onChange={(e) => setResult(e.target.value)} placeholder="Calcula el valor..." />
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <Button onClick={check} variant="primary" className="bg-orange-600 hover:bg-orange-700"><CheckCircle className="w-5 h-5"/> Comprobar</Button>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Button onClick={solve} variant="secondary"><HelpCircle className="w-5 h-5"/> Solución</Button>
+                            <Button onClick={() => {cancel(); newProblem();}} variant="action"><RefreshCw className="w-5 h-5"/> Nuevo</Button>
+                        </div>
+                    </div>
+                    {feedback && <div className={`mt-4 p-4 rounded-lg text-center font-bold ${feedback.type === 'success' ? 'bg-green-100 text-green-700' : feedback.type === 'warning' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-700'}`}>{feedback.msg}</div>}
+                </div>
+            );
+        };
+
+        const Exercise4 = ({ onCorrect, currentScore }) => {
+            const [problem, setProblem] = useState(null);
+            const [inputs, setInputs] = useState({ initial: '', final: '', index: '' });
+            const [result, setResult] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [solved, setSolved] = useState(false);
+
+            const newProblem = () => {
+                setProblem(generateProblemEx4());
+                setInputs({ initial: '', final: '', index: '' });
+                setResult('');
+                setFeedback(null);
+                setSolved(false);
+            };
+
+            const { triggerSuccess, cancel } = useAutoAdvance(newProblem);
+            useEffect(() => { newProblem(); }, []);
+
+            const handleChange = (field, value) => { setInputs(prev => ({ ...prev, [field]: value })); };
+
+            const check = () => {
+                cancel();
+                if (!problem) return;
+                const sol = problem.solution;
+                const checkNum = (input, expected) => Math.abs(parseFloat(input.replace(',', '.')) - expected) < 0.05;
+                const checkStr = (input, expected) => input.trim() === expected;
+                const isCorrectInitial = sol.unknown === 'initial' ? checkStr(inputs.initial, '?') : checkNum(inputs.initial, sol.initial);
+                const isCorrectFinal = sol.unknown === 'final' ? checkStr(inputs.final, '?') : checkNum(inputs.final, sol.final);
+                const isCorrectIndex = checkNum(inputs.index, sol.index);
+                const isCorrectTable = isCorrectInitial && isCorrectFinal && isCorrectIndex;
+                const userRes = parseFloat(result.replace(',', '.'));
+                const isCorrectResult = Math.abs(userRes - sol.result) < 0.1;
+
+                if (isCorrectTable && isCorrectResult) {
+                    setFeedback({ type: 'success', msg: '¡Excelente!' });
+                    if (!solved) {
+                        onCorrect();
+                        setSolved(true);
+                    }
+                    triggerSuccess();
+                } else if (isCorrectTable && !isCorrectResult) {
+                    setFeedback({ type: 'warning', msg: 'Datos correctos, pero fallo en el cálculo final.' });
+                } else if (!isCorrectTable && isCorrectResult) {
+                    setFeedback({ type: 'warning', msg: 'Resultado correcto, pero revisa la tabla.' });
+                } else {
+                    setFeedback({ type: 'error', msg: 'Hay errores. Revisa el Índice de Variación.' });
+                }
+            };
+
+            const solve = () => {
+                cancel();
+                if (!problem) return;
+                setInputs({
+                    initial: problem.solution.unknown === 'initial' ? '?' : problem.solution.initial.toString(),
+                    final: problem.solution.unknown === 'final' ? '?' : problem.solution.final.toString(),
+                    index: problem.solution.index.toFixed(2).replace('.', ','),
+                });
+                setResult(problem.solution.result.toString());
+                setFeedback(null);
+                setSolved(true);
+            };
+
+            if (!problem) return <div>Cargando...</div>;
+
+            return (
+                <div className="max-w-2xl mx-auto p-6 bg-white rounded-xl shadow-lg border border-pink-100 animate-fade-in">
+                     <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-2xl font-bold text-pink-800">Problemas de Variación</h2>
+                        <div className="bg-pink-100 text-pink-800 px-3 py-1 rounded-full text-sm font-bold flex items-center gap-2">
+                             <Trophy className="w-4 h-4"/> Aciertos: {currentScore} / 10
+                        </div>
+                    </div>
+                    <div className="bg-pink-50 p-4 rounded-lg border-l-4 border-pink-500 mb-6 text-gray-800 text-lg leading-relaxed">{problem.text}</div>
+                    <div className="mb-6">
+                        <div className="grid grid-cols-3 gap-2">
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Cant. Inicial</div>
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Cant. Final</div>
+                            <div className="bg-gray-200 p-2 text-center font-bold text-sm rounded-t-lg">Índice Variación</div>
+                            <input className="border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-pink-500 outline-none font-bold" value={inputs.initial} onChange={(e) => handleChange('initial', e.target.value)} placeholder="Inicial" />
+                            <input className="border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-pink-500 outline-none font-bold" value={inputs.final} onChange={(e) => handleChange('final', e.target.value)} placeholder="Final" />
+                            <input className="border-2 border-gray-300 p-2 text-center rounded-b-lg focus:border-pink-500 outline-none font-bold" value={inputs.index} onChange={(e) => handleChange('index', e.target.value)} placeholder="Ej: 1,21" />
+                        </div>
+                    </div>
+                    <div className="mb-8 flex flex-col items-center">
+                        <label className="text-sm font-bold text-gray-500 uppercase mb-2">Resultado Final</label>
+                        <div className="relative w-full max-w-xs">
+                            <Calculator className="absolute left-3 top-3 text-gray-400" size={20} />
+                            <input className="w-full pl-10 pr-4 py-2 border-2 border-pink-200 rounded-lg text-center text-xl font-bold text-pink-900 focus:border-pink-500 outline-none" value={result} onChange={(e) => setResult(e.target.value)} placeholder="Calcula el valor..." />
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <Button onClick={check} variant="primary" className="bg-pink-600 hover:bg-pink-700"><CheckCircle className="w-5 h-5"/> Comprobar</Button>
+                        <div className="grid grid-cols-2 gap-3">
+                            <Button onClick={solve} variant="secondary"><HelpCircle className="w-5 h-5"/> Solución</Button>
+                            <Button onClick={() => {cancel(); newProblem();}} variant="action"><RefreshCw className="w-5 h-5"/> Nuevo</Button>
+                        </div>
+                    </div>
+                    {feedback && <div className={`mt-4 p-4 rounded-lg text-center font-bold ${feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{feedback.msg}</div>}
+                </div>
+            );
+        };
+
+        // --- PANTALLAS PRINCIPALES ---
+
+        const IntroScreen = ({ onStart }) => {
+            const [name, setName] = useState('');
+
+            return (
+                <div className="min-h-screen flex items-center justify-center bg-blue-50 p-4">
+                    <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center border-t-8 border-blue-600 animate-fade-in">
+                        <div className="mb-6 flex justify-center">
+                            <div className="bg-blue-100 p-4 rounded-full">
+                                <User className="w-12 h-12 text-blue-600" />
+                            </div>
+                        </div>
+                        <h1 className="text-3xl font-extrabold text-blue-900 mb-2">¡Bienvenido!</h1>
+                        <p className="text-gray-600 mb-8">Introduce tu nombre para comenzar el entrenamiento de porcentajes.</p>
+                        
+                        <input 
+                            className="w-full p-4 border-2 border-blue-200 rounded-xl text-center text-xl font-bold mb-6 focus:border-blue-600 outline-none bg-blue-50"
+                            placeholder="Tu nombre aquí..."
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                        />
+                        
+                        <Button 
+                            onClick={() => name.trim() && onStart(name)} 
+                            className="w-full py-4 text-lg shadow-lg"
+                            disabled={!name.trim()}
+                        >
+                            Comenzar Entrenamiento
+                        </Button>
+                    </div>
+                </div>
+            );
+        };
+
+        const SummaryScreen = ({ name, scores, onRestart }) => {
+            const totalScore = Object.values(scores).reduce((a, b) => a + b, 0);
+
+            return (
+                <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+                    <div className="bg-white p-8 rounded-2xl shadow-xl max-w-lg w-full border-t-8 border-emerald-500 animate-fade-in">
+                        <div className="text-center mb-8">
+                            <h1 className="text-3xl font-extrabold text-gray-900 mb-2">Resumen de Resultados</h1>
+                            <p className="text-gray-500 text-lg">Alumno: <span className="font-bold text-blue-600">{name}</span></p>
+                        </div>
+
+                        <div className="bg-gray-100 rounded-xl p-4 mb-8">
+                            <div className="grid grid-cols-2 gap-4 mb-4 border-b border-gray-300 pb-2 font-bold text-gray-500 text-sm uppercase tracking-wider">
+                                <div>Ejercicio</div>
+                                <div className="text-right">Aciertos</div>
+                            </div>
+                            
+                            <div className="flex justify-between items-center mb-3">
+                                <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-blue-500"/> Porcentajes</span>
+                                <span className="font-bold text-xl">{scores[0]} <span className="text-gray-400 text-sm">/ 10</span></span>
+                            </div>
+                            <div className="flex justify-between items-center mb-3">
+                                <span className="flex items-center gap-2"><ArrowUp className="w-4 h-4 text-purple-500"/> Aum/Dism</span>
+                                <span className="font-bold text-xl">{scores[1]} <span className="text-gray-400 text-sm">/ 10</span></span>
+                            </div>
+                            <div className="flex justify-between items-center mb-3">
+                                <span className="flex items-center gap-2"><ShoppingBag className="w-4 h-4 text-orange-500"/> Problemas</span>
+                                <span className="font-bold text-xl">{scores[2]} <span className="text-gray-400 text-sm">/ 10</span></span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <span className="flex items-center gap-2"><TrendingUp className="w-4 h-4 text-pink-500"/> Variación</span>
+                                <span className="font-bold text-xl">{scores[3]} <span className="text-gray-400 text-sm">/ 10</span></span>
+                            </div>
+                        </div>
+
+                        <div className="text-center mb-8">
+                             <span className="text-4xl font-black text-emerald-600">{totalScore}</span>
+                             <span className="text-gray-400 text-xl font-bold"> / 40</span>
+                             <p className="text-sm text-gray-400 mt-1">Puntuación Total</p>
+                        </div>
+                        
+                        <Button onClick={onRestart} variant="neutral" className="w-full">
+                            <RefreshCw className="w-5 h-5" /> Nueva Sesión
+                        </Button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- APP PRINCIPAL ---
+
+        const App = () => {
+            const [screen, setScreen] = useState('intro'); // 'intro', 'app', 'summary'
+            const [studentName, setStudentName] = useState('');
+            const [activeTab, setActiveTab] = useState(0);
+            
+            // Estado de puntuaciones por ejercicio (0: Ex1, 1: Ex2, etc.)
+            const [scores, setScores] = useState({ 0: 0, 1: 0, 2: 0, 3: 0 });
+
+            const handleStart = (name) => {
+                setStudentName(name);
+                setScreen('app');
+            };
+
+            const handleCorrect = (tabIndex) => {
+                setScores(prev => ({
+                    ...prev,
+                    [tabIndex]: prev[tabIndex] + 1
+                }));
+            };
+
+            const handleFinish = () => {
+                setScreen('summary');
+            };
+
+            const handleRestart = () => {
+                setScores({ 0: 0, 1: 0, 2: 0, 3: 0 });
+                setStudentName('');
+                setScreen('intro');
+                setActiveTab(0);
+            };
+
+            const tabs = [
+                { title: "Porcentajes", component: (props) => <Exercise1 {...props} />, icon: <CheckCircle className="w-4 h-4"/> },
+                { title: "Aumentos", component: (props) => <Exercise2 {...props} />, icon: <ArrowUp className="w-4 h-4"/> },
+                { title: "Problemas", component: (props) => <Exercise3 {...props} />, icon: <ShoppingBag className="w-4 h-4"/> },
+                { title: "Variación", component: (props) => <Exercise4 {...props} />, icon: <TrendingUp className="w-4 h-4"/> }
+            ];
+
+            if (screen === 'intro') return <IntroScreen onStart={handleStart} />;
+            if (screen === 'summary') return <SummaryScreen name={studentName} scores={scores} onRestart={handleRestart} />;
+
+            return (
+                <div className="min-h-screen bg-gray-50 font-sans text-gray-900 py-4 px-4">
+                    <div className="max-w-4xl mx-auto">
+                        <header className="flex flex-col md:flex-row justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                            <div>
+                                <h1 className="text-2xl font-extrabold text-blue-900">Entrenador de Porcentajes</h1>
+                                <p className="text-gray-500 text-sm">Alumno: <span className="font-bold text-blue-600">{studentName}</span></p>
+                            </div>
+                            <Button onClick={handleFinish} variant="danger" className="mt-4 md:mt-0 text-sm">
+                                Finalizar y ver notas
+                            </Button>
+                        </header>
+
+                        <div className="flex flex-wrap justify-center gap-2 mb-6">
+                            {tabs.map((tab, index) => (
+                                <button
+                                    key={index}
+                                    onClick={() => setActiveTab(index)}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all flex items-center gap-2 text-sm md:text-base ${
+                                        activeTab === index
+                                        ? 'bg-blue-600 text-white shadow-md transform scale-105 ring-2 ring-blue-300'
+                                        : 'bg-white text-gray-600 hover:bg-blue-50 border border-gray-200'
+                                    }`}
+                                >
+                                    {tab.icon}
+                                    {tab.title}
+                                    <span className={`ml-1 text-xs px-2 py-0.5 rounded-full ${activeTab === index ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                                        {scores[index]}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="transition-all duration-300">
+                            {tabs[activeTab].component({ 
+                                onCorrect: () => handleCorrect(activeTab),
+                                currentScore: scores[activeTab]
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
